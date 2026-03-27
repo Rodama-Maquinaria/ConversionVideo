@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "dgSpecHash": "s6ZxMnO56bs=",
+  "success": true,
+  "projectFilePath": "C:\\Users\\leopo\\source\\repos\\ConversionVideo\\ConversionVideo.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\leopo\\.nuget\\packages\\mimetypes\\2.5.2\\mimetypes.2.5.2.nupkg.sha512",
+    "C:\\Users\\leopo\\.nuget\\packages\\xabe.ffmpeg\\6.0.2\\xabe.ffmpeg.6.0.2.nupkg.sha512"
+  ],
+  "logs": []
+}

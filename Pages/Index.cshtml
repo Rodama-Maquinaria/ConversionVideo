@@ -1,0 +1,133 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Convertidor de Archivos";
+}
+
+@Html.AntiForgeryToken()
+
+<div class="container py-5" style="max-width: 700px;">
+    <h2 class="mb-4 text-center fw-bold">Conversor de imagen / vídeo</h2>
+
+    <div id="dropZone" class="drop-zone text-center p-5">
+        <div class="mb-3" style="font-size: 3rem;">&#128228;</div>
+        <h5 class="mb-1">Suelta tu archivo aquí</h5>
+        <p class="text-muted mb-3">imágenes y vídeos admitidos</p>
+        <button type="button" class="btn btn-primary px-4" id="btnSelect">Buscar archivo</button>
+        <input type="file" id="fileInput" hidden>
+        <p class="text-muted small mt-3 mb-0">Si el archivo supera 40 MB se comprimirá automáticamente con ffmpeg</p>
+    </div>
+
+    <div id="loadingPanel" class="text-center mt-4" hidden>
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="mt-2 text-muted">Procesando archivo...</p>
+    </div>
+
+    <div id="resultPanel" class="mt-4" hidden></div>
+</div>
+
+@section Styles {
+<style>
+    .drop-zone {
+        border: 2px dashed #adb5bd;
+        border-radius: 16px;
+        cursor: pointer;
+        transition: border-color 0.2s ease, background-color 0.2s ease;
+        background-color: #f8f9fa;
+    }
+    .drop-zone:hover,
+    .drop-zone.drag-over {
+        border-color: #0d6efd;
+        background-color: #eef2ff;
+    }
+</style>
+}
+
+@section Scripts {
+<script>
+    const dropZone   = document.getElementById('dropZone');
+    const fileInput  = document.getElementById('fileInput');
+    const btnSelect  = document.getElementById('btnSelect');
+    const loadingPanel = document.getElementById('loadingPanel');
+    const resultPanel  = document.getElementById('resultPanel');
+    const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+    // Abrir selector al pulsar el botón o hacer clic en la zona (sin ser el botón)
+    btnSelect.addEventListener('click', e => { e.stopPropagation(); fileInput.click(); });
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    fileInput.addEventListener('change', () => {
+        if (fileInput.files.length) processFile(fileInput.files[0]);
+    });
+
+    // Drag & drop
+    dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    dropZone.addEventListener('dragleave', ()  => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', e => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+        if (e.dataTransfer.files.length) processFile(e.dataTransfer.files[0]);
+    });
+
+    async function processFile(file) {
+        resultPanel.hidden = true;
+        loadingPanel.hidden = false;
+
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('__RequestVerificationToken', token);
+
+        try {
+            const res = await fetch('?handler=Upload', { method: 'POST', body: formData });
+            const data = await res.json();
+            showResult(data);
+        } catch (err) {
+            showResult({ ok: false, error: 'Error de red: ' + err.message });
+        } finally {
+            loadingPanel.hidden = true;
+            fileInput.value = '';
+        }
+    }
+
+    function showResult(data) {
+        resultPanel.hidden = false;
+
+        if (!data.ok) {
+            resultPanel.innerHTML = `
+                <div class="alert alert-danger d-flex align-items-center gap-2">
+                    <span style="font-size:1.4rem">&#10060;</span>
+                    <span>${data.error}</span>
+                </div>`;
+            return;
+        }
+
+        const icon = data.type === 'imagen' ? '&#128247;' : '&#127909;';
+        let rows = `
+            <tr><th>Tipo</th><td>${data.type} <span class="badge bg-secondary ms-1">${data.mime}</span></td></tr>
+            <tr><th>Nombre</th><td>${data.name}</td></tr>`;
+
+        if (data.compressed) {
+            rows += `
+            <tr><th>Tamaño original</th><td><span class="text-danger">${data.originalSize}</span></td></tr>
+            <tr><th>Tamaño comprimido</th><td><span class="text-success fw-bold">${data.newSize}</span></td></tr>`;
+        } else {
+            rows += `<tr><th>Tamaño</th><td>${data.size}</td></tr>`;
+        }
+
+        let downloadBtn = data.compressed
+            ? `<a href="${data.downloadUrl}" class="btn btn-success mt-3" download>&#11015; Descargar archivo comprimido</a>`
+            : '';
+
+        resultPanel.innerHTML = `
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title mb-3">${icon} Resultado</h5>
+                    <table class="table table-sm mb-0">
+                        <tbody>${rows}</tbody>
+                    </table>
+                    ${downloadBtn}
+                </div>
+            </div>`;
+    }
+</script>
+}
